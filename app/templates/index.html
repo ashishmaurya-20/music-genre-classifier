@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>BeatClass · Genre AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="/static/css/style.css"/>
+</head>
+<body>
+
+<!-- ── SIDEBAR ─────────────────────────────────────── -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <span class="logo-mark">BC</span>
+    <span class="logo-text">BeatClass</span>
+  </div>
+
+  <nav class="sidebar-nav">
+    <a href="#" class="nav-item active" data-panel="classify">
+      <svg viewBox="0 0 20 20"><path d="M10 2a8 8 0 100 16A8 8 0 0010 2zm0 3a1 1 0 011 1v3.586l2.207 2.207a1 1 0 01-1.414 1.414l-2.5-2.5A1 1 0 019 10V6a1 1 0 011-1z"/></svg>
+      Classify
+    </a>
+    <a href="#" class="nav-item" data-panel="genres">
+      <svg viewBox="0 0 20 20"><path d="M18 3a1 1 0 00-1.196-.98l-10 2A1 1 0 006 5v6.737A2.5 2.5 0 104.5 14H5v-3.763l10-2V9.737A2.5 2.5 0 1017.5 12H18V3z"/></svg>
+      Genres
+    </a>
+    <a href="#" class="nav-item" data-panel="about">
+      <svg viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z"/></svg>
+      About
+    </a>
+  </nav>
+
+  <div class="sidebar-genres">
+    <p class="sidebar-label">10 genres</p>
+    {% for g in genres %}
+    <span class="genre-chip">{{ g }}</span>
+    {% endfor %}
+  </div>
+</aside>
+
+<!-- ── MAIN ────────────────────────────────────────── -->
+<main class="main">
+
+  <!-- ─ CLASSIFY PANEL ─ -->
+  <section id="panel-classify" class="panel active">
+
+    <div class="panel-header">
+      <h1 class="hero-title">Genre<br>Detection</h1>
+      <p class="hero-sub">Drop any audio file — we'll classify it in seconds using extracted audio features and a trained ML model.</p>
+    </div>
+
+    <!-- Upload zone -->
+    <div class="upload-zone" id="uploadZone">
+      <input type="file" id="fileInput" accept=".wav,.mp3,.ogg,.flac" hidden/>
+      <div class="upload-inner" id="uploadInner">
+        <div class="upload-icon">
+          <svg viewBox="0 0 48 48"><path d="M24 4C12.954 4 4 12.954 4 24s8.954 20 20 20 20-8.954 20-20S35.046 4 24 4zm0 8l8 8h-5v8h-6v-8h-5l8-8zm-9 18h18v2H15v-2z"/></svg>
+        </div>
+        <p class="upload-title">Drop your audio file here</p>
+        <p class="upload-hint">WAV · MP3 · OGG · FLAC &nbsp;|&nbsp; up to 30 MB</p>
+        <button class="btn-upload" onclick="document.getElementById('fileInput').click()">Browse files</button>
+      </div>
+    </div>
+
+    <!-- Results (hidden until prediction) -->
+    <div class="results-area" id="resultsArea" style="display:none">
+
+      <!-- Top result -->
+      <div class="result-hero">
+        <div class="result-left">
+          <span class="result-label">Predicted genre</span>
+          <div class="result-genre" id="resultGenre">—</div>
+          <p class="result-desc" id="resultDesc"></p>
+          <div class="result-meta">
+            <span class="meta-pill" id="metaModel"></span>
+            <span class="meta-pill" id="metaConf"></span>
+          </div>
+        </div>
+        <div class="result-emoji" id="resultEmoji"></div>
+      </div>
+
+      <!-- Audio stats row -->
+      <div class="stats-row" id="statsRow"></div>
+
+      <!-- Visualisations -->
+      <div class="viz-grid">
+        <div class="viz-card">
+          <h3 class="viz-title">Waveform</h3>
+          <img id="waveImg" class="viz-img" alt="waveform"/>
+        </div>
+        <div class="viz-card">
+          <h3 class="viz-title">Mel spectrogram</h3>
+          <img id="specImg" class="viz-img" alt="spectrogram"/>
+        </div>
+      </div>
+
+      <!-- Genre breakdown bar chart -->
+      <div class="breakdown-card">
+        <h3 class="section-title">Confidence across all genres</h3>
+        <div id="breakdownBars"></div>
+      </div>
+
+      <!-- Model comparison (if multiple models loaded) -->
+      <div class="comparison-card" id="comparisonCard" style="display:none">
+        <h3 class="section-title">Model comparison</h3>
+        <div id="comparisonContent"></div>
+      </div>
+
+      <button class="btn-reset" id="btnReset">Classify another file</button>
+    </div>
+
+    <!-- Loading overlay -->
+    <div class="loading-overlay" id="loadingOverlay" style="display:none">
+      <div class="loading-inner">
+        <div class="spinner"></div>
+        <p class="loading-text" id="loadingText">Extracting features…</p>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ─ GENRES PANEL ─ -->
+  <section id="panel-genres" class="panel">
+    <div class="panel-header">
+      <h1 class="hero-title">The 10<br>Genres</h1>
+      <p class="hero-sub">GTZAN covers ten distinct musical categories — here's what defines each one.</p>
+    </div>
+    <div class="genres-grid">
+      {% for g in genres %}
+      <div class="genre-card">
+        <div class="genre-card-emoji">{{ genre_info[g].emoji }}</div>
+        <h3 class="genre-card-name">{{ g }}</h3>
+        <p class="genre-card-desc">{{ genre_info[g].desc }}</p>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- ─ ABOUT PANEL ─ -->
+  <section id="panel-about" class="panel">
+    <div class="panel-header">
+      <h1 class="hero-title">How it<br>works</h1>
+      <p class="hero-sub">A full ML pipeline from raw audio to genre prediction.</p>
+    </div>
+    <div class="about-steps">
+      <div class="step-card">
+        <span class="step-num">01</span>
+        <div>
+          <h4>Audio loading</h4>
+          <p>Librosa loads the file at 22 050 Hz, mono, trimmed to 30 seconds.</p>
+        </div>
+      </div>
+      <div class="step-card">
+        <span class="step-num">02</span>
+        <div>
+          <h4>Feature extraction</h4>
+          <p>40 MFCCs (mean + std), chroma, spectral centroid, bandwidth, rolloff, ZCR, RMS energy, tempo, and mel spectrogram summary — 90+ features total.</p>
+        </div>
+      </div>
+      <div class="step-card">
+        <span class="step-num">03</span>
+        <div>
+          <h4>Model inference</h4>
+          <p>Features are passed to a trained Random Forest or MLP neural network (Keras). CNN path uses mel-spectrogram images with MobileNetV2.</p>
+        </div>
+      </div>
+      <div class="step-card">
+        <span class="step-num">04</span>
+        <div>
+          <h4>Softmax probabilities</h4>
+          <p>The model outputs a probability distribution across all 10 genres. The highest probability is the predicted genre.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="about-models">
+      <h3 class="section-title">Model accuracy (GTZAN test set)</h3>
+      <div class="model-table">
+        <div class="model-row header">
+          <span>Model</span><span>Approach</span><span>Accuracy</span>
+        </div>
+        <div class="model-row">
+          <span>Random Forest</span><span>Tabular MFCCs</span><span class="acc">~80%</span>
+        </div>
+        <div class="model-row">
+          <span>MLP Neural Net</span><span>Tabular MFCCs</span><span class="acc">~82%</span>
+        </div>
+        <div class="model-row">
+          <span>Custom CNN</span><span>Spectrogram image</span><span class="acc">~88%</span>
+        </div>
+        <div class="model-row highlight">
+          <span>MobileNetV2</span><span>Transfer learning</span><span class="acc">~92%</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script src="/static/js/main.js"></script>
+</body>
+</html>

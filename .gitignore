@@ -1,0 +1,31 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Data & Models (too large for GitHub)
+data/genres_original/
+data/spectrograms/
+models/*.h5
+models/*.keras
+models/*.joblib
+
+# Keep features.csv
+!data/features.csv
+
+# Results images
+results/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
