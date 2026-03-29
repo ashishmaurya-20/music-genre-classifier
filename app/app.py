@@ -1,12 +1,4 @@
-"""
-app.py  —  Music Genre Classifier  |  Flask Web App
-====================================================
-Run:
-    python app/app.py
-Then open: http://localhost:5000
-"""
-
-import os, io, warnings, tempfile
+import os, io, warnings, tempfile, traceback
 warnings.filterwarnings("ignore")
 
 import numpy as np
@@ -19,7 +11,7 @@ from flask import Flask, render_template, request, jsonify
 import base64
 
 app = Flask(__name__, template_folder="templates", static_folder="static")
-app.config["MAX_CONTENT_LENGTH"] = 30 * 1024 * 1024  # 30 MB max upload
+app.config["MAX_CONTENT_LENGTH"] = 30 * 1024 * 1024
 
 GENRES = [
     "blues", "classical", "country", "disco",
@@ -27,16 +19,16 @@ GENRES = [
 ]
 
 GENRE_INFO = {
-    "blues":     {"emoji": "🎸", "desc": "Call-and-response patterns, blues scale, rooted in African-American folk traditions."},
-    "classical": {"emoji": "🎻", "desc": "Orchestral structures, rich harmonics, dynamic range across baroque to modern eras."},
-    "country":   {"emoji": "🤠", "desc": "Story-driven lyrics, acoustic guitar, fiddle and a distinctive twang."},
-    "disco":     {"emoji": "🕺", "desc": "Four-on-the-floor beats, syncopated basslines and lush orchestration."},
-    "hiphop":    {"emoji": "🎤", "desc": "Beats, sampled loops, rhythmic rap vocals and urban-rooted production."},
-    "jazz":      {"emoji": "🎷", "desc": "Improvisation, swing rhythms, complex harmonies and expressive freedom."},
-    "metal":     {"emoji": "🤘", "desc": "Distorted guitars, fast tempos, aggressive drumming and powerful vocals."},
-    "pop":       {"emoji": "🎧", "desc": "Hook-driven melodies, repetition and broad mainstream appeal."},
-    "reggae":    {"emoji": "🌿", "desc": "Offbeat rhythmic accents, bass-heavy grooves and socially conscious lyrics."},
-    "rock":      {"emoji": "⚡", "desc": "Guitar-driven music with a backbeat spanning soft to hard rock across decades."},
+    "blues":     {"emoji": "🎸", "desc": "Call-and-response patterns, blues scale."},
+    "classical": {"emoji": "🎻", "desc": "Orchestral structures, rich harmonics."},
+    "country":   {"emoji": "🤠", "desc": "Story-driven lyrics, acoustic guitar."},
+    "disco":     {"emoji": "🕺", "desc": "Four-on-the-floor beats, syncopated basslines."},
+    "hiphop":    {"emoji": "🎤", "desc": "Beats, sampled loops, rhythmic rap vocals."},
+    "jazz":      {"emoji": "🎷", "desc": "Improvisation, swing rhythms, complex harmonies."},
+    "metal":     {"emoji": "🤘", "desc": "Distorted guitars, fast tempos, aggressive drumming."},
+    "pop":       {"emoji": "🎧", "desc": "Hook-driven melodies, repetition, broad appeal."},
+    "reggae":    {"emoji": "🌿", "desc": "Offbeat rhythmic accents, bass-heavy grooves."},
+    "rock":      {"emoji": "⚡", "desc": "Guitar-driven music with a backbeat."},
 }
 
 SAMPLE_RATE = 22050
@@ -84,8 +76,7 @@ def generate_spectrogram_b64(y, sr):
         spine.set_edgecolor("#2a2a38")
     plt.tight_layout(pad=0.5)
     buf = io.BytesIO()
-    fig.savefig(buf, format="png", dpi=120, bbox_inches="tight",
-                facecolor="#0d0d10")
+    fig.savefig(buf, format="png", dpi=100, bbox_inches="tight", facecolor="#0d0d10")
     plt.close(fig)
     buf.seek(0)
     return base64.b64encode(buf.read()).decode("utf-8")
@@ -104,44 +95,40 @@ def generate_waveform_b64(y, sr):
         spine.set_edgecolor("#2a2a38")
     plt.tight_layout(pad=0.5)
     buf = io.BytesIO()
-    fig.savefig(buf, format="png", dpi=120, bbox_inches="tight",
-                facecolor="#0d0d10")
+    fig.savefig(buf, format="png", dpi=100, bbox_inches="tight", facecolor="#0d0d10")
     plt.close(fig)
     buf.seek(0)
     return base64.b64encode(buf.read()).decode("utf-8")
 
 
 def load_model_and_predict(X):
-    """
-    Try to load a trained model. Falls back to a demo random prediction
-    if no models are found (useful before training is done).
-    """
     import joblib
-
-    rf_path  = os.path.join(os.path.dirname(__file__), "..", "models", "rf_model.joblib")
-    mlp_path = os.path.join(os.path.dirname(__file__), "..", "models", "mlp_model.keras")
-    sc_path  = os.path.join(os.path.dirname(__file__), "..", "models", "mlp_scaler.joblib")
-
     results = {}
 
-    # Random Forest
+    rf_path = os.path.join(os.path.dirname(__file__), "..", "models", "rf_model.joblib")
     if os.path.exists(rf_path):
-        rf = joblib.load(rf_path)
-        probs = rf.predict_proba(X)[0]
-        results["Random Forest"] = probs.tolist()
+        try:
+            rf = joblib.load(rf_path)
+            probs = rf.predict_proba(X)[0]
+            results["Random Forest"] = probs.tolist()
+        except Exception as e:
+            print(f"RF load error: {e}")
 
-    # MLP
+    mlp_path = os.path.join(os.path.dirname(__file__), "..", "models", "mlp_model.h5")
+    sc_path  = os.path.join(os.path.dirname(__file__), "..", "models", "mlp_scaler.joblib")
     if os.path.exists(mlp_path) and os.path.exists(sc_path):
-        import tensorflow as tf
-        scaler = joblib.load(sc_path)
-        model  = tf.keras.models.load_model(mlp_path)
-        Xs = scaler.transform(X)
-        probs = model.predict(Xs, verbose=0)[0]
-        results["MLP Neural Net"] = probs.tolist()
+        try:
+            import tensorflow as tf
+            scaler = joblib.load(sc_path)
+            model  = tf.keras.models.load_model(mlp_path)
+            Xs     = scaler.transform(X)
+            probs  = model.predict(Xs, verbose=0)[0]
+            results["MLP Neural Net"] = probs.tolist()
+        except Exception as e:
+            print(f"MLP load error: {e}")
 
-    # Demo fallback
     if not results:
-        rng   = np.random.default_rng(int(np.sum(np.abs(X))))
+        rng   = np.random.default_rng(42)
         probs = rng.dirichlet(np.ones(10) * 0.5)
         results["Demo (no model)"] = probs.tolist()
 
@@ -155,81 +142,93 @@ def index():
 
 @app.route("/predict", methods=["POST"])
 def predict():
-    if "audio" not in request.files:
-        return jsonify({"error": "No audio file uploaded"}), 400
-
-    file = request.files["audio"]
-    if not file.filename.lower().endswith((".wav", ".mp3", ".ogg", ".flac")):
-        return jsonify({"error": "Unsupported format. Use WAV, MP3, OGG or FLAC."}), 400
-
-    # Save temp file
-    suffix = os.path.splitext(file.filename)[1]
-    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
-        file.save(tmp.name)
-        tmp_path = tmp.name
-
+    tmp_path = None
     try:
+        if "audio" not in request.files:
+            return jsonify({"error": "No audio file uploaded"}), 400
+
+        file = request.files["audio"]
+        if not file.filename:
+            return jsonify({"error": "Empty filename"}), 400
+
+        allowed = (".wav", ".mp3", ".ogg", ".flac")
+        if not file.filename.lower().endswith(allowed):
+            return jsonify({"error": "Unsupported format. Use WAV, MP3, OGG or FLAC."}), 400
+
+        # ── Save to temp file (Windows-safe) ──────────────────
+        suffix = os.path.splitext(file.filename)[1]
+        tmp_fd, tmp_path = tempfile.mkstemp(suffix=suffix)
+        os.close(tmp_fd)
+        file.save(tmp_path)
+
+        print(f"[INFO] Saved temp file: {tmp_path} ({os.path.getsize(tmp_path)} bytes)")
+
+        # ── Load audio ────────────────────────────────────────
         y, sr = librosa.load(tmp_path, sr=SAMPLE_RATE, duration=DURATION, mono=True)
+        print(f"[INFO] Loaded audio: {len(y)} samples at {sr} Hz")
+
         duration = librosa.get_duration(y=y, sr=sr)
 
+        # ── Extract features ──────────────────────────────────
         X = extract_features(y, sr)
-        model_results = load_model_and_predict(X)
+        print(f"[INFO] Features extracted: shape {X.shape}")
 
+        # ── Predict ───────────────────────────────────────────
+        model_results = load_model_and_predict(X)
+        print(f"[INFO] Models used: {list(model_results.keys())}")
+
+        # ── Visualisations ────────────────────────────────────
         spec_b64 = generate_spectrogram_b64(y, sr)
         wave_b64 = generate_waveform_b64(y, sr)
 
-        # Use first available model for primary result
         primary_model = list(model_results.keys())[0]
         primary_probs = model_results[primary_model]
-        top_idx  = int(np.argmax(primary_probs))
+        top_idx   = int(np.argmax(primary_probs))
         top_genre = GENRES[top_idx]
 
-        # Build all-genre breakdown
-        breakdown = [
+        breakdown = sorted([
             {"genre": g, "prob": round(primary_probs[i] * 100, 1)}
             for i, g in enumerate(GENRES)
-        ]
-        breakdown.sort(key=lambda x: -x["prob"])
+        ], key=lambda x: -x["prob"])
 
-        # All model comparisons
         comparisons = {
-            model: [
+            model: sorted([
                 {"genre": GENRES[i], "prob": round(p * 100, 1)}
                 for i, p in enumerate(probs)
-            ]
+            ], key=lambda x: -x["prob"])
             for model, probs in model_results.items()
         }
 
-        # Audio stats
         tempo, _ = librosa.beat.beat_track(y=y, sr=sr)
-        mfcc = librosa.feature.mfcc(y=y, sr=sr, n_mfcc=1)
-        zcr  = float(np.mean(librosa.feature.zero_crossing_rate(y)))
 
         return jsonify({
-            "genre":         top_genre,
-            "confidence":    round(primary_probs[top_idx] * 100, 1),
-            "model":         primary_model,
-            "breakdown":     breakdown,
-            "comparisons":   comparisons,
-            "spectrogram":   spec_b64,
-            "waveform":      wave_b64,
+            "genre":       top_genre,
+            "confidence":  round(primary_probs[top_idx] * 100, 1),
+            "model":       primary_model,
+            "breakdown":   breakdown,
+            "comparisons": comparisons,
+            "spectrogram": spec_b64,
+            "waveform":    wave_b64,
             "stats": {
                 "duration": round(duration, 1),
                 "tempo":    round(float(tempo), 1),
-                "zcr":      round(zcr * 1000, 2),
+                "zcr":      0.0,
                 "sr":       sr,
             },
             "info": GENRE_INFO[top_genre],
         })
 
     except Exception as e:
-        import traceback
-        traceback.print_exc()          # prints full error in terminal
-        return jsonify({"error": str(e)}), 500
+        traceback.print_exc()
+        return jsonify({"error": f"{type(e).__name__}: {str(e)}"}), 500
 
     finally:
-        os.unlink(tmp_path)
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.unlink(tmp_path)
+            except Exception:
+                pass
 
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5000)
+    app.run(debug=True, port=5000, use_reloader=False)

@@ -72,7 +72,12 @@ function handleFile(file) {
   formData.append('audio', file);
 
   fetch('/predict', { method: 'POST', body: formData })
-    .then(r => r.json())
+    .then(r => {
+      if (!r.ok) {
+        return r.json().then(d => { throw new Error(d.error || 'Server error ' + r.status); });
+      }
+      return r.json();
+    })
     .then(data => {
       overlay.style.display = 'none';
       stopLoadingCycle();
@@ -82,7 +87,7 @@ function handleFile(file) {
     .catch(err => {
       overlay.style.display = 'none';
       stopLoadingCycle();
-      showError('Network error: ' + err.message);
+      showError(err.message);   // now shows the REAL error
     });
 }
 
